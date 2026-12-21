@@ -118,6 +118,27 @@ class AuthenticationControllerTest {
     }
 
     @Test
+    @DisplayName("POST /auth/login answers 401 when Spring Security rejects the credentials")
+    void rejectsBadCredentials() throws Exception {
+        LoginUserDto request = new LoginUserDto();
+        request.setEmail("someone@example.com");
+        request.setPassword("wrong-password");
+
+        when(authenticationService.authenticate(any(LoginUserDto.class)))
+                .thenThrow(new org.springframework.security.authentication.BadCredentialsException("Bad credentials"));
+
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.error").value("Invalid credentials"))
+                .andExpect(jsonPath("$.message").value("Invalid email or password"));
+
+        verify(jwtService, never()).generateToken(any(User.class));
+    }
+
+    @Test
     @DisplayName("POST /auth/login returns the token and its lifetime")
     void logsIn() throws Exception {
         LoginUserDto request = new LoginUserDto();
